@@ -25,6 +25,7 @@
 #include <stdio.h>
 #include <stdbool.h>
 #include "driver/i2c.h"
+#include "driver/gpio.h"
 
 
 /* Constants that aren't configurable in menuconfig */
@@ -88,6 +89,10 @@ static void http_get_task(void *pvParameters)
     ESP_ERROR_CHECK(i2c_master_init());
     ESP_LOGI(TAG, "I2C initialized successfully");
 
+    /* Configure LED pin as output */
+    gpio_reset_pin(LED_PIN);
+    gpio_set_direction(LED_PIN, GPIO_MODE_OUTPUT);
+
     if (sht41_soft_reset()) {
         ESP_LOGI(TAG, "Sensor reset OK");
     } else {
@@ -143,7 +148,7 @@ static void http_get_task(void *pvParameters)
             sensor_data.humidity = 0.0f;
         }
 
-        if (sensor_data.temperature > 0 && sensor_data.temperature < 80) {
+        if (sensor_data.temperature > 0.0f && sensor_data.temperature > 73.0f) {
             printf("Temperature: %.2f C, Humidity: %.2f %%\n", sensor_data.temperature, sensor_data.humidity);
             gpio_set_level(LED_PIN, 1);
         } else {
@@ -151,14 +156,18 @@ static void http_get_task(void *pvParameters)
             printf("Temperature reading out of range: %.2f C\n", sensor_data.temperature);
         }
 
-        const char* REQUEST = post_request(sensor_data.temperature);
-        if (write(s, REQUEST, strlen(REQUEST)) < 0) {
-            ESP_LOGE(TAG, "... socket send failed");
-            close(s);
-            vTaskDelay(4000 / portTICK_PERIOD_MS);
-            continue;
+
+        if (sensor_data.temperature > 0.0f) {
+            const char *REQUEST = post_request(sensor_data.temperature);
+            if (write(s, REQUEST, strlen(REQUEST)) < 0)
+            {
+                ESP_LOGE(TAG, "... socket send failed");
+                close(s);
+                vTaskDelay(4000 / portTICK_PERIOD_MS);
+                continue;
+            }
+            ESP_LOGI(TAG, "... socket send success");
         }
-        ESP_LOGI(TAG, "... socket send success");
 
         struct timeval receiving_timeout;
         receiving_timeout.tv_sec = 5;
