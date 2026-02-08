@@ -30,8 +30,9 @@
 
 /* Constants that aren't configurable in menuconfig */
 #define WEB_SERVER "192.168.1.127"
+// #define WEB_SERVER "piserver"
 #define WEB_PORT "5000"
-#define WEB_PATH "/number"
+#define WEB_PATH "/weather"
 
 #define LED_PIN 13
 
@@ -58,11 +59,12 @@ static bool sht41_soft_reset(void);
 static bool sht41_read_measurement(SHT41_Data *out);
 static esp_err_t i2c_master_init(void);
 
-const char* post_request(float temperature)
+const char* post_request(float temperature, float humidity)
 {
     static char REQUEST[256];
     char body[64];
-    int body_len = snprintf(body, sizeof(body), "{\"number\":%.2f}", temperature);
+    const uint8_t device_id = 1;
+    int body_len = snprintf(body, sizeof(body), "{\"temperature\":%.2f, \"humidity\":%.2f, \"device\": %d}", temperature, humidity, device_id); 
     snprintf(REQUEST, sizeof(REQUEST),
         "POST " WEB_PATH " HTTP/1.0\r\n"
         "Host: " WEB_SERVER ":" WEB_PORT "\r\n"
@@ -158,7 +160,7 @@ static void http_get_task(void *pvParameters)
 
 
         if (sensor_data.temperature > 0.0f) {
-            const char *REQUEST = post_request(sensor_data.temperature);
+            const char *REQUEST = post_request(sensor_data.temperature, sensor_data.humidity);
             if (write(s, REQUEST, strlen(REQUEST)) < 0)
             {
                 ESP_LOGE(TAG, "... socket send failed");
@@ -193,8 +195,9 @@ static void http_get_task(void *pvParameters)
         ESP_LOGI(TAG, "... done reading from socket. Last read return=%d errno=%d.", r, errno);
         close(s);
         for(int countdown = 10; countdown >= 0; countdown--) {
-            ESP_LOGI(TAG, "%d... ", countdown);
-            vTaskDelay(1000 / portTICK_PERIOD_MS);
+            vTaskDelay(pdMS_TO_TICKS(1000)); // sleep for 60 seconds before next requests
+        // vTaskDelay(pdMS_TO_TICKS(60000)); // sleep for 60 seconds before next requests
+            // vTaskDelay(1000 / portTICK_PERIOD_MS);
         }
         ESP_LOGI(TAG, "Starting again!");
     }
