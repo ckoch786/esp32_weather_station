@@ -29,7 +29,7 @@
 
 
 /* Constants that aren't configurable in menuconfig */
-#define WEB_SERVER "192.168.1.127"
+#define WEB_SERVER "yunus-MS-7C91"
 // #define WEB_SERVER "piserver"
 #define WEB_PORT "5000"
 #define WEB_PATH "/weather"
@@ -194,11 +194,10 @@ static void http_get_task(void *pvParameters)
 
         ESP_LOGI(TAG, "... done reading from socket. Last read return=%d errno=%d.", r, errno);
         close(s);
-        for(int countdown = 10; countdown >= 0; countdown--) {
-            vTaskDelay(pdMS_TO_TICKS(1000)); // sleep for 60 seconds before next requests
-        // vTaskDelay(pdMS_TO_TICKS(60000)); // sleep for 60 seconds before next requests
-            // vTaskDelay(1000 / portTICK_PERIOD_MS);
-        }
+        // for(int countdown = 10; countdown >= 0; countdown--) {
+            // vTaskDelay(pdMS_TO_TICKS(1000)); // sleep for 1 second before next requests
+        vTaskDelay(pdMS_TO_TICKS(60000)); // sleep for 60 seconds before next requests
+        // }
         ESP_LOGI(TAG, "Starting again!");
     }
 }
@@ -254,7 +253,7 @@ static bool sht41_read_measurement(SHT41_Data *out)
     uint8_t cmd = SHT41_MEASURE_CMD;
     esp_err_t ret = i2c_master_write_to_device(I2C_MASTER_NUM, SHT41_SENSOR_ADDR, &cmd, 1, I2C_MASTER_TIMEOUT_MS / portTICK_PERIOD_MS);
     if (ret != ESP_OK) return false;
-    vTaskDelay(pdMS_TO_TICKS(10));
+    vTaskDelay(pdMS_TO_TICKS(50));
     ret = i2c_master_read_from_device(I2C_MASTER_NUM, SHT41_SENSOR_ADDR, data, sizeof(data), I2C_MASTER_TIMEOUT_MS / portTICK_PERIOD_MS);
     if (ret != ESP_OK) return false;
 
